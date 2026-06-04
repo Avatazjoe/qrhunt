@@ -105,3 +105,6 @@ logs/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+# Android native build artifacts
+mobile/android/app/.cxx/
