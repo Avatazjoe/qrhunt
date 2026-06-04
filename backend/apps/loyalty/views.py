@@ -52,6 +52,7 @@ class StampCardViewSet(viewsets.ReadOnlyModelViewSet):
 class CouponViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = CouponSerializer
     permission_classes = [IsAuthenticated]
+    throttle_scope = "coupon_redeem"
 
     def get_queryset(self):
         return Coupon.objects.filter(user=self.request.user).select_related("business")
@@ -61,7 +62,6 @@ class CouponViewSet(viewsets.ReadOnlyModelViewSet):
         methods=["post"],
         url_path="redeem",
         throttle_classes=[ScopedRateThrottle],
-        throttle_scope="coupon_redeem",
     )
     def redeem(self, request):
         """
