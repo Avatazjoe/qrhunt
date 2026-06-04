@@ -5,7 +5,7 @@ This guide is for an agent deploying the production server from this repository.
 ## Deployment Target
 
 - App: `qrevents Hunt`
-- Runtime: Docker Compose
+- Runtime: Docker Compose on VPS, or Railway/Railpack for managed hosting
 - Public domain: `api.qrevents.app`
 - TLS: Let's Encrypt via host `certbot`
 - Production Compose file: `docker-compose.prod.yml`
@@ -33,6 +33,47 @@ The current repo has production build fixes applied:
 - Production images were successfully built locally:
   - `qrevents-hunt-prod-backend:latest`
   - `qrevents-hunt-prod-nginx:latest`
+
+## Railway / Railpack Deployment
+
+Railway builds from the repository root. This repo is a monorepo, so root-level Railpack files are required:
+
+- `railpack.json` forces the Python provider, installs GDAL/PostgreSQL system packages, and starts `./start.sh`.
+- `requirements.txt` points Railpack to `backend/requirements/production.txt`.
+- `.python-version` pins Python `3.11.9`.
+- `start.sh` runs `collectstatic`, migrations, then starts Django ASGI with Daphne on `$PORT`.
+
+Set these Railway variables on the backend service:
+
+```env
+DJANGO_SETTINGS_MODULE=config.settings.production
+DJANGO_SECRET_KEY=...
+DEBUG=False
+ALLOWED_HOSTS=<your-railway-domain>,api.qrevents.app
+CSRF_TRUSTED_ORIGINS=https://<your-railway-domain>,https://api.qrevents.app
+CORS_ALLOWED_ORIGINS=https://<frontend-domain>
+USE_S3_STORAGE=False
+RUN_COLLECTSTATIC=true
+RUN_MIGRATIONS=true
+```
+
+Attach a Railway PostgreSQL service and ensure the backend receives `DATABASE_URL`. The app converts `DATABASE_URL` to the PostGIS Django engine automatically.
+
+If Redis is attached, set:
+
+```env
+REDIS_URL=${{Redis.REDIS_URL}}
+CELERY_BROKER_URL=${{Redis.REDIS_URL}}
+CELERY_RESULT_BACKEND=${{Redis.REDIS_URL}}
+```
+
+If the Railway PostgreSQL service does not have PostGIS enabled, run once against the production database before migrations:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+```
+
+For the specific build error `Script start.sh not found` / `Railpack could not determine how to build the app`, deploy a commit that includes root `start.sh`, `requirements.txt`, `.python-version`, and `railpack.json`.
 
 ## Server Setup
 

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "python",
+  "packages": {
+    "python": "3.11.9"
+  },
+  "buildAptPackages": [
+    "gcc",
+    "g++",
+    "gdal-bin",
+    "libgdal-dev",
+    "libpq-dev"
+  ],
+  "deploy": {
+    "aptPackages": [
+      "gdal-bin",
+      "libpq5"
+    ],
+    "startCommand": "./start.sh"
+  }
+}
