@@ -1,0 +1,1 @@
+/Users/joeyavataz/Desktop/techincal specifications/qrevents-hunt/mobile/android/app/build/intermediates/cxx/debug/1r144x4p/obj/arm64-v8a

@@ -1,0 +1,2 @@
+/Users/joeyavataz/Desktop/techincal specifications/qrevents-hunt/mobile/android/app/.cxx/debug/1r144x4p/armeabi-v7a/CMakeFiles/edit_cache.dir
+/Users/joeyavataz/Desktop/techincal specifications/qrevents-hunt/mobile/android/app/.cxx/debug/1r144x4p/armeabi-v7a/CMakeFiles/rebuild_cache.dir

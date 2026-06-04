@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>qrevents Hunt — AR View</title>
+
+  <!-- AR.js + A-Frame -->
+  <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar-nft.js"></script>
+  <script src="https://raw.githack.com/nicktindall/cyclon.p2p-rtc-client/master/dist/cyclon-aframe.js" defer></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+
+    #ar-scene { width: 100vw; height: 100vh; }
+
+    /* HUD Overlay */
+    #hud {
+      position: fixed; top: 0; left: 0; right: 0;
+      padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+      z-index: 9999; pointer-events: none;
+    }
+    #hud-left { display: flex; align-items: center; gap: 10px; }
+    #hud-right { display: flex; align-items: center; gap: 10px; }
+
+    .hud-badge {
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: all;
+    }
+    .hud-badge.active { background: rgba(59,130,246,0.6); border-color: #3B82F6; }
+
+    #close-ar {
+      background: rgba(0,0,0,0.6);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      pointer-events: all;
+    }
+
+    /* Anchor Popup */
+    #anchor-popup {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(10,10,20,0.95);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px 20px 0 0;
+      padding: 20px;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+      z-index: 9999;
+      color: #fff;
+    }
+    #anchor-popup.show { transform: translateY(0); }
+
+    .popup-handle {
+      width: 36px; height: 4px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 2px;
+      margin: 0 auto 16px;
+    }
+    .popup-rarity {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+    .rarity-common    { background: #6B7280; }
+    .rarity-uncommon  { background: #10B981; }
+    .rarity-rare      { background: #3B82F6; }
+    .rarity-epic      { background: #8B5CF6; }
+    .rarity-legendary { background: linear-gradient(135deg, #F59E0B, #EF4444); }
+
+    .popup-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .popup-desc  { font-size: 14px; color: rgba(255,255,255,0.6); margin-bottom: 16px; }
+
+    .popup-meta { display: flex; gap: 10px; margin-bottom: 20px; }
+    .meta-pill {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 5px 12px;
+      border-radius: 14px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.8);
+    }
+
+    #claim-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #3B82F6, #8B5CF6);
+      color: #fff;
+      border: none;
+      padding: 16px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    #claim-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #claim-btn:active:not(:disabled) { opacity: 0.85; }
+
+    .popup-hint {
+      text-align: center;
+      font-size: 12px;
+      color: rgba(255,255,255,0.35);
+      margin-top: 10px;
+    }
+
+    /* Loading State */
+    #ar-loading {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #000;
+      color: #fff;
+      z-index: 10000;
+      gap: 16px;
+    }
+    #ar-loading .spinner {
+      width: 48px; height: 48px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: #3B82F6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: rgba(16,185,129,0.95);
+      color: #fff; padding: 10px 20px;
+      border-radius: 24px; font-size: 14px; font-weight: 600;
+      opacity: 0; transition: all 0.3s; z-index: 10001;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* A-Frame canvas */
+    .a-canvas { width: 100% !important; height: 100% !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div id="ar-loading">
+    <div class="spinner"></div>
+    <p style="font-size:16px;font-weight:600;">Activating AR…</p>
+    <p style="font-size:13px;color:rgba(255,255,255,0.5);">Allow camera access when prompted</p>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="hud-left">
+      <div class="hud-badge" id="hud-anchors">📍 0 anchors</div>
+      <div class="hud-badge" id="hud-gps">🛰 Locating…</div>
+    </div>
+    <div id="hud-right">
+      <button id="close-ar" onclick="handleClose()">✕ Close AR</button>
+    </div>
+  </div>
+
+  <!-- A-Frame AR Scene -->
+  <a-scene
+    id="ar-scene"
+    vr-mode-ui="enabled: false"
+    arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;"
+    renderer="logarithmicDepthBuffer: true; antialias: true; precision: medium;"
+    embedded
+  >
+    <!-- Camera with GPS tracking -->
+    <a-camera
+      id="ar-camera"
+      gps-new-camera="gpsMinDistance: 5; gpsTimeInterval: 1000"
+      arjs-device-orientation-controls="smoothingFactor: 0.1"
+    ></a-camera>
+
+    <!-- Assets preload -->
+    <a-assets>
+      <a-asset-item id="reward-model"   src="/static/assets/models/reward_chest.glb"></a-asset-item>
+      <a-asset-item id="lore-model"     src="/static/assets/models/scroll.glb"></a-asset-item>
+      <a-asset-item id="stamp-model"    src="/static/assets/models/stamp.glb"></a-asset-item>
+      <a-asset-item id="coupon-model"   src="/static/assets/models/coupon.glb"></a-asset-item>
+      <a-asset-item id="default-model"  src="/static/assets/models/orb.glb"></a-asset-item>
+    </a-assets>
+
+    <!-- Entities injected dynamically by ar-engine.js -->
+    <a-entity id="ar-anchors"></a-entity>
+  </a-scene>
+
+  <!-- Anchor Detail Popup -->
+  <div id="anchor-popup">
+    <div class="popup-handle"></div>
+    <div class="popup-rarity" id="popup-rarity-badge">COMMON</div>
+    <div class="popup-title" id="popup-title">Anchor Title</div>
+    <div class="popup-desc"  id="popup-desc">Description</div>
+    <div class="popup-meta">
+      <div class="meta-pill" id="popup-xp">🏆 10 XP</div>
+      <div class="meta-pill" id="popup-radius">📍 20m</div>
+      <div class="meta-pill" id="popup-type">Reward</div>
+    </div>
+    <button id="claim-btn" onclick="claimAnchor()">Claim Reward</button>
+    <p class="popup-hint">Walk within range to unlock</p>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast">✓ Reward claimed!</div>
+
+  <script src="/static/ar/js/ar-engine.js"></script>
+</body>
+</html>

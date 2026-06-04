@@ -1,0 +1,20 @@
+{
+  "buildFiles": [
+    "/opt/homebrew/share/flutter/packages/flutter_tools/gradle/src/main/scripts/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/Users/joeyavataz/Library/Android/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/Users/joeyavataz/Desktop/techincal specifications/qrevents-hunt/mobile/android/app/.cxx/debug/1r144x4p/x86_64",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/Users/joeyavataz/Library/Android/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/Users/joeyavataz/Desktop/techincal specifications/qrevents-hunt/mobile/android/app/.cxx/debug/1r144x4p/x86_64",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {}
+}
