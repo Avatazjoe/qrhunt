@@ -24,7 +24,6 @@ urlpatterns = [
     path(f"{API_V1}users/", include("apps.users.urls", namespace="users")),
     path(f"{API_V1}businesses/", include("apps.businesses.urls", namespace="businesses")),
     path(f"{API_V1}anchors/", include("apps.anchors.urls", namespace="anchors")),
-    path(f"{API_V1}rewards/", include("apps.rewards.urls", namespace="rewards")),
     path(f"{API_V1}loyalty/", include("apps.loyalty.urls", namespace="loyalty")),
     path(f"{API_V1}routes/", include("apps.routes.urls", namespace="routes")),
     path(f"{API_V1}stories/", include("apps.stories.urls", namespace="stories")),
