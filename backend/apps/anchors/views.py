@@ -36,6 +36,7 @@ HUNT_SETTINGS = settings.QREVENTS_HUNT
 
 class AnchorViewSet(viewsets.ModelViewSet):
     queryset = Anchor.objects.filter(is_active=True).select_related("business", "story_fragment")
+    throttle_scope = "reward_claim"
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -94,7 +95,6 @@ class AnchorViewSet(viewsets.ModelViewSet):
         methods=["post"],
         url_path="claim",
         throttle_classes=[ScopedRateThrottle],
-        throttle_scope="reward_claim",
     )
     def claim(self, request, pk=None):
         """
