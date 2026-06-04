@@ -5,20 +5,41 @@
 # ──────────────────────────────────────────────────────────
 set -euo pipefail
 
-DJANGO_SETTINGS_MODULE=${DJANGO_SETTINGS_MODULE:-config.settings.development}
+if [[ -z "${DJANGO_SETTINGS_MODULE:-}" ]]; then
+  if [[ -n "${DATABASE_URL:-}" ]]; then
+    DJANGO_SETTINGS_MODULE=config.settings.production
+  else
+    DJANGO_SETTINGS_MODULE=config.settings.development
+  fi
+fi
 export DJANGO_SETTINGS_MODULE
 
-echo "▶  Waiting for PostgreSQL at ${POSTGRES_HOST}:${POSTGRES_PORT}..."
-until nc -z "${POSTGRES_HOST:-db}" "${POSTGRES_PORT:-5432}"; do
-  sleep 1
-done
-echo "✓  PostgreSQL is ready."
+POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+if [[ -n "${POSTGRES_HOST:-}" ]]; then
+  echo "▶  Waiting for PostgreSQL at ${POSTGRES_HOST}:${POSTGRES_PORT}..."
+  until nc -z "${POSTGRES_HOST}" "${POSTGRES_PORT}"; do
+    sleep 1
+  done
+  echo "✓  PostgreSQL is ready."
+elif [[ -n "${DATABASE_URL:-}" ]]; then
+  echo "•  DATABASE_URL detected; skipping PostgreSQL host wait."
+else
+  echo "▶  Waiting for PostgreSQL at db:${POSTGRES_PORT}..."
+  until nc -z db "${POSTGRES_PORT}"; do
+    sleep 1
+  done
+  echo "✓  PostgreSQL is ready."
+fi
 
-echo "▶  Waiting for Redis at ${REDIS_URL}..."
-until nc -z "${REDIS_HOST:-redis}" 6379; do
-  sleep 1
-done
-echo "✓  Redis is ready."
+if [[ -n "${REDIS_HOST:-}" ]]; then
+  echo "▶  Waiting for Redis at ${REDIS_HOST}:6379..."
+  until nc -z "${REDIS_HOST}" 6379; do
+    sleep 1
+  done
+  echo "✓  Redis is ready."
+else
+  echo "•  REDIS_HOST not set; skipping Redis host wait."
+fi
 
 if [[ "${RUN_MIGRATIONS:-true}" == "true" ]]; then
   echo "▶  Running database migrations..."
@@ -49,6 +70,10 @@ else:
 " 2>/dev/null || true
 else
   echo "•  Skipping superuser creation."
+fi
+
+if [[ "${1:-}" == "daphne" ]]; then
+  set -- daphne -b 0.0.0.0 -p "${PORT:-8000}" config.asgi:application
 fi
 
 echo "▶  Starting application: $*"
