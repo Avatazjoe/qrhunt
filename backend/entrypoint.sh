@@ -6,7 +6,7 @@
 set -euo pipefail
 
 if [[ -z "${DJANGO_SETTINGS_MODULE:-}" ]]; then
-  if [[ -n "${DATABASE_URL:-}" ]]; then
+  if [[ -n "${DATABASE_URL:-}${RAILWAY_ENVIRONMENT:-}${RAILWAY_PROJECT_ID:-}${RAILWAY_SERVICE_ID:-}" ]]; then
     DJANGO_SETTINGS_MODULE=config.settings.production
   else
     DJANGO_SETTINGS_MODULE=config.settings.development
