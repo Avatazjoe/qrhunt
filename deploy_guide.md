@@ -59,6 +59,14 @@ RUN_MIGRATIONS=true
 
 Attach a Railway PostgreSQL service and ensure the backend receives `DATABASE_URL`. The app converts `DATABASE_URL` to the PostGIS Django engine automatically.
 
+In Railway, database variables are not automatically injected into every service. On the backend service, add a reference variable:
+
+```env
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+```
+
+If your database service is named something other than `Postgres`, use that service name in the reference. The app also supports Railway's individual PostgreSQL variables: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, and `PGDATABASE`.
+
 If Redis is attached, set:
 
 ```env

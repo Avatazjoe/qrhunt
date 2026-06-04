@@ -14,21 +14,24 @@ if [[ -z "${DJANGO_SETTINGS_MODULE:-}" ]]; then
 fi
 export DJANGO_SETTINGS_MODULE
 
-POSTGRES_PORT="${POSTGRES_PORT:-5432}"
-if [[ -n "${POSTGRES_HOST:-}" ]]; then
+POSTGRES_HOST="${POSTGRES_HOST:-${PGHOST:-}}"
+POSTGRES_PORT="${POSTGRES_PORT:-${PGPORT:-5432}}"
+if [[ -n "${POSTGRES_HOST}" ]]; then
   echo "▶  Waiting for PostgreSQL at ${POSTGRES_HOST}:${POSTGRES_PORT}..."
   until nc -z "${POSTGRES_HOST}" "${POSTGRES_PORT}"; do
     sleep 1
   done
   echo "✓  PostgreSQL is ready."
 elif [[ -n "${DATABASE_URL:-}" ]]; then
-  echo "•  DATABASE_URL detected; skipping PostgreSQL host wait."
-else
+  echo "•  DATABASE_URL detected without PGHOST; skipping PostgreSQL host wait."
+elif [[ -z "${RAILWAY_ENVIRONMENT:-}${RAILWAY_PROJECT_ID:-}${RAILWAY_SERVICE_ID:-}" ]]; then
   echo "▶  Waiting for PostgreSQL at db:${POSTGRES_PORT}..."
   until nc -z db "${POSTGRES_PORT}"; do
     sleep 1
   done
   echo "✓  PostgreSQL is ready."
+else
+  echo "•  Railway detected without database variables; skipping Docker db host wait."
 fi
 
 if [[ -n "${REDIS_HOST:-}" ]]; then
