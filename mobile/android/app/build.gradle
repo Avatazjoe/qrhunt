@@ -1,0 +1,92 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader("UTF-8") { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty("flutter.versionCode") ?: "1"
+def flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.0.0"
+
+android {
+    namespace "app.qrevents.hunt"
+
+    // Delegated to Flutter SDK values — stays in sync without manual updates.
+    compileSdk flutter.compileSdkVersion
+    ndkVersion  flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
+    }
+
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+    }
+
+    defaultConfig {
+        applicationId "app.qrevents.hunt"
+        minSdk      23   // camera (AR) + GPS requirement
+        targetSdk   flutter.targetSdkVersion
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+        multiDexEnabled true
+    }
+
+    signingConfigs {
+        debug {}
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+            debuggable true
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // Replace with signingConfigs.release before publishing to Play Store.
+            // See DEPLOYMENT.md §13.5 for keystore setup instructions.
+            signingConfig signingConfigs.debug
+            minifyEnabled     true
+            shrinkResources   true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    // AGP 8.x API — renamed from the deprecated packagingOptions{} block.
+    packaging {
+        resources {
+            excludes += ["/META-INF/{AL2.0,LGPL2.1}"]
+        }
+    }
+}
+
+flutter {
+    source "../.."
+}
+
+dependencies {
+    // kotlin-stdlib is added automatically by org.jetbrains.kotlin.android since
+    // Kotlin 1.7 — do not add it explicitly to avoid duplicate-class warnings.
+
+    // MultiDex support library (minSdk 23 supports native multidex, but the
+    // Application subclass is still useful for large dependency graphs).
+    implementation "androidx.multidex:multidex:2.0.1"
+
+    // Modern WebView API — required for the AR.js camera bridge.
+    implementation "androidx.webkit:webkit:1.11.0"
+}

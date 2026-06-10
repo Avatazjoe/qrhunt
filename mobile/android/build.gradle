@@ -1,0 +1,14 @@
+// Plugin versions are declared in settings.gradle (pluginManagement → plugins{}).
+// This file must NOT define a buildscript{} block: that DSL conflicts with the
+// pluginManagement approach and causes duplicate plugin resolution.
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

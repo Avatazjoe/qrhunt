@@ -1,0 +1,60 @@
+# ============================================================
+# qrevents Hunt — Backend Base Requirements
+# ============================================================
+
+# Django core
+Django==4.2.13
+djangorestframework==3.15.2
+django-cors-headers==4.4.0
+django-filter==24.2
+django-environ==0.11.2
+django-extensions==3.2.3
+
+# Django Channels (WebSocket / Realtime)
+channels==4.1.0
+channels-redis==4.2.0
+daphne==4.1.2
+
+# PostGIS / Geospatial
+psycopg2-binary==2.9.9
+django-postgis==0.1.1  # thin wrapper
+GDAL==3.8.4            # install via system package in Dockerfile
+
+# JWT Authentication
+djangorestframework-simplejwt==5.3.1
+PyJWT==2.8.0
+
+# Celery + Redis
+celery==5.4.0
+redis==5.0.7
+django-celery-beat==2.6.0
+django-celery-results==2.5.1
+kombu==5.3.4
+
+# File Storage (MinIO / S3)
+boto3==1.34.144
+django-storages==1.14.3
+
+# Push Notifications (OneSignal)
+requests==2.32.3
+onesignal-sdk==2.0.0  # REST wrapper
+
+# Image handling
+Pillow==10.4.0
+
+# Geospatial utilities
+geohash2==1.1
+shapely==2.0.5
+geopy==2.4.1
+
+# Utilities
+python-decouple==3.8
+python-dateutil==2.9.0
+pytz==2024.1
+pydantic==2.7.4
+shortuuid==1.0.13
+phonenumbers==8.13.40
+
+# Security
+cryptography==42.0.8
+argon2-cffi==23.1.0

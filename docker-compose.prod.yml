@@ -1,0 +1,225 @@
+# ────────────────────────────────────────────────────────────
+# qrevents Hunt — Docker Compose (Production)
+# Usage: docker compose -f docker-compose.prod.yml up -d --build
+# ────────────────────────────────────────────────────────────
+
+name: qrevents-hunt-prod
+
+services:
+
+  # ── PostgreSQL + PostGIS ─────────────────────────────────
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: qrevents-db
+    restart: always
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB}
+      POSTGRES_USER:     ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Redis ─────────────────────────────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: qrevents-redis
+    restart: always
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --bind 0.0.0.0
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ── MinIO ─────────────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: qrevents-minio
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER:     ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Django Backend ────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      target: production
+    container_name: qrevents-backend
+    restart: always
+    command: daphne -b 0.0.0.0 -p 8000 config.asgi:application
+    environment:
+      DJANGO_SETTINGS_MODULE:    config.settings.production
+      DJANGO_SECRET_KEY:         ${DJANGO_SECRET_KEY}
+      DEBUG:                     "False"
+      ALLOWED_HOSTS:             ${ALLOWED_HOSTS}
+      CSRF_TRUSTED_ORIGINS:      ${CSRF_TRUSTED_ORIGINS}
+      POSTGRES_DB:               ${POSTGRES_DB}
+      POSTGRES_USER:             ${POSTGRES_USER}
+      POSTGRES_PASSWORD:         ${POSTGRES_PASSWORD}
+      POSTGRES_HOST:             db
+      POSTGRES_PORT:             "5432"
+      REDIS_URL:                 redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_HOST:                redis
+      CELERY_BROKER_URL:         redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_RESULT_BACKEND:     redis://:${REDIS_PASSWORD}@redis:6379/0
+      MINIO_ENDPOINT:            minio:9000
+      MINIO_ACCESS_KEY:          ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY:          ${MINIO_SECRET_KEY}
+      MINIO_BUCKET:              ${MINIO_BUCKET}
+      MINIO_USE_HTTPS:           "False"
+      ONESIGNAL_APP_ID:          ${ONESIGNAL_APP_ID}
+      ONESIGNAL_REST_API_KEY:    ${ONESIGNAL_REST_API_KEY}
+      SENTRY_DSN:                ${SENTRY_DSN:-}
+      CORS_ALLOWED_ORIGINS:      ${CORS_ALLOWED_ORIGINS}
+      EMAIL_HOST:                ${EMAIL_HOST:-}
+      EMAIL_HOST_USER:           ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD:       ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL:        ${DEFAULT_FROM_EMAIL:-noreply@qrevents.app}
+    volumes:
+      - backend_media:/app/media
+      - backend_static:/app/staticfiles
+      - ./web:/app/web:ro
+      - ./web-native:/app/web-native:ro
+    networks:
+      - backend
+      - frontend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # ── Celery Worker ─────────────────────────────────────────
+  celery-worker:
+    build:
+      context: ./backend
+      target: production
+    container_name: qrevents-celery-worker
+    restart: always
+    command: celery -A config.celery worker --loglevel=warning --concurrency=4
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_SECRET_KEY:      ${DJANGO_SECRET_KEY}
+      POSTGRES_DB:            ${POSTGRES_DB}
+      POSTGRES_USER:          ${POSTGRES_USER}
+      POSTGRES_PASSWORD:      ${POSTGRES_PASSWORD}
+      POSTGRES_HOST:          db
+      POSTGRES_PORT:          "5432"
+      REDIS_URL:              redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_HOST:             redis
+      CELERY_BROKER_URL:      redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_RESULT_BACKEND:  redis://:${REDIS_PASSWORD}@redis:6379/0
+      ONESIGNAL_APP_ID:       ${ONESIGNAL_APP_ID}
+      ONESIGNAL_REST_API_KEY: ${ONESIGNAL_REST_API_KEY}
+      MINIO_ENDPOINT:         minio:9000
+      MINIO_ACCESS_KEY:       ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY:       ${MINIO_SECRET_KEY}
+      SENTRY_DSN:             ${SENTRY_DSN:-}
+    networks:
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # ── Celery Beat ───────────────────────────────────────────
+  celery-beat:
+    build:
+      context: ./backend
+      target: production
+    container_name: qrevents-celery-beat
+    restart: always
+    command: celery -A config.celery beat --loglevel=warning --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_SECRET_KEY:      ${DJANGO_SECRET_KEY}
+      POSTGRES_DB:            ${POSTGRES_DB}
+      POSTGRES_USER:          ${POSTGRES_USER}
+      POSTGRES_PASSWORD:      ${POSTGRES_PASSWORD}
+      POSTGRES_HOST:          db
+      POSTGRES_PORT:          "5432"
+      REDIS_URL:              redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_HOST:             redis
+      CELERY_BROKER_URL:      redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_RESULT_BACKEND:  redis://:${REDIS_PASSWORD}@redis:6379/0
+    networks:
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── NGINX ─────────────────────────────────────────────────
+  nginx:
+    build:
+      context: ./nginx
+    container_name: qrevents-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - backend_static:/app/staticfiles:ro
+      - backend_media:/app/media:ro
+      - ./web:/app/web:ro
+      - ./web-native:/app/web-native:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - frontend
+    depends_on:
+      - backend
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+networks:
+  backend:
+    internal: true
+  frontend:
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  backend_media:
+  backend_static:

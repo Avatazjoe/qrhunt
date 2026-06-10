@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a14">
+  <title>qrevents Hunt — Offline</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0a0a14;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      gap: 20px;
+    }
+    .wordmark { font-size: 36px; font-weight: 900; }
+    .wordmark em { color: #8b5cf6; font-style: normal; }
+    .icon { font-size: 64px; margin-bottom: 8px; }
+    h1 { font-size: 22px; font-weight: 800; }
+    p  { font-size: 14px; color: rgba(255,255,255,0.55); line-height: 1.6; max-width: 300px; }
+    .btn {
+      margin-top: 8px;
+      padding: 14px 28px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn:active { opacity: 0.85; transform: scale(0.97); }
+    .cached-note {
+      font-size: 12px;
+      color: rgba(255,255,255,0.3);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wordmark">qr<em>hunt</em></div>
+  <div class="icon">📡</div>
+  <h1>You're offline</h1>
+  <p>No network connection. The map and AR require a connection,
+     but your wallet and profile may still load from cache.</p>
+  <button class="btn" onclick="window.location.reload()">↻ Try Again</button>
+  <button class="btn" style="background:rgba(255,255,255,0.07);margin-top:4px"
+          onclick="window.location.href='/'">← Back to App</button>
+  <p class="cached-note">Cached data may still be available inside the app.</p>
+</body>
+</html>

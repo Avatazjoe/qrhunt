@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="qrHunt">
+  <meta name="theme-color" content="#0a0a14">
+  <meta name="description" content="Geospatial urban exploration — Lavapiés, Madrid.">
+
+  <meta property="og:title"       content="qrevents Hunt">
+  <meta property="og:description" content="Explore Lavapiés. Collect real rewards.">
+  <meta property="og:type"        content="website">
+  <meta property="og:image"       content="/assets/icons/icon-512.png">
+
+  <title>qrevents Hunt</title>
+  <link rel="manifest"         href="/manifest.webmanifest">
+  <link rel="icon"             href="/assets/icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-512.png">
+
+  <!-- Leaflet (maps) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV/XN/WPeA=" crossorigin="anonymous" defer></script>
+
+  <!-- OneSignal PWA -->
+  <script src="https://cdn.onesignal.com/sdks/OneSignalSDK.js" defer></script>
+
+  <link rel="stylesheet" href="/css/app.css">
+
+  <script>
+    // Runtime config — override these in your deployment pipeline
+    window.__API_BASE__ = 'https://api.qrevents.app/api/v1';
+    window.__WS_BASE__  = 'wss://api.qrevents.app';
+    window.__AR_URL__   = '/ar/';
+
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function(OneSignal) {
+      await OneSignal.init({
+        appId: '__ONESIGNAL_APP_ID__',
+        notifyButton: { enable: false },
+        serviceWorkerParam: { scope: '/' },
+        allowLocalhostAsSecureOrigin: true,
+      });
+    });
+  </script>
+</head>
+<body>
+
+  <!-- Splash -->
+  <div id="splash" role="status" aria-live="polite">
+    <div class="wordmark">qr<em>hunt</em></div>
+    <div class="sub">Loading Lavapiés…</div>
+    <div class="spinner" aria-hidden="true"></div>
+  </div>
+
+  <!-- App shell -->
+  <div id="app">
+
+    <!-- Top HUD (hidden on auth pages) -->
+    <div id="top-hud" class="hidden" aria-label="Status bar">
+      <div class="hud-pill">
+        <div class="hud-dot" id="hud-dot"></div>
+        <span id="hud-gps-label">Locating…</span>
+      </div>
+      <div class="hud-pill">
+        <span id="hud-xp-label">⚡ 0 XP</span>
+      </div>
+      <div id="xp-progress" aria-hidden="true">
+        <div id="xp-bar"></div>
+      </div>
+    </div>
+
+    <!-- Page area -->
+    <main id="view" role="main"></main>
+
+    <!-- Bottom nav (hidden on auth pages) -->
+    <nav id="bottom-nav" class="hidden" aria-label="Main navigation"></nav>
+  </div>
+
+  <!-- Anchor sheet (persistent) -->
+  <div id="anchor-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="rarity" id="sheet-rarity">COMMON</div>
+    <h2 class="t-title" id="sheet-title" style="margin:8px 0 6px"></h2>
+    <p  class="t-body"  id="sheet-desc"  style="margin-bottom:16px"></p>
+    <div class="sheet-meta-row">
+      <span class="pill" id="sheet-xp"></span>
+      <span class="pill" id="sheet-radius"></span>
+      <span class="pill" id="sheet-type"></span>
+    </div>
+    <button class="btn btn-primary" id="sheet-claim-btn">Claim Reward</button>
+    <p class="t-body" id="sheet-claim-hint" style="text-align:center;margin-top:10px"></p>
+  </div>
+
+  <!-- AR overlay (persistent) -->
+  <div id="ar-overlay" role="dialog" aria-modal="true" aria-label="AR view">
+    <button id="ar-back-btn" aria-label="Close AR">✕ Exit AR</button>
+    <iframe id="ar-iframe" title="AR View"
+            allow="camera; geolocation; gyroscope; accelerometer" allowfullscreen></iframe>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- PWA install banner -->
+  <div id="install-prompt" aria-label="Install app">
+    <div class="install-text">
+      <strong>Install qrevents Hunt</strong>
+      Add to home screen for the best experience
+    </div>
+    <button class="btn btn-primary btn-sm" id="install-btn">Install</button>
+    <button class="btn btn-surface btn-sm" id="install-dismiss" aria-label="Dismiss">✕</button>
+  </div>
+
+  <!-- Entry point -->
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>

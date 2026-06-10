@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>qrevents Hunt</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────── */
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    html,body{width:100%;height:100%;background:#0a0a14;font-family:system-ui,-apple-system,sans-serif;color:#fff;overflow:hidden}
+
+    /* ── Map ─────────────────────────────────────────────── */
+    #map{position:absolute;inset:0;bottom:72px;z-index:1}
+    .leaflet-container{background:#111122}
+    .leaflet-tile-pane{filter:brightness(0.85) saturate(1.1)}
+
+    /* ── Bottom Nav ──────────────────────────────────────── */
+    #bottom-nav{
+      position:fixed;bottom:0;left:0;right:0;height:72px;
+      background:rgba(10,10,20,0.97);
+      border-top:1px solid rgba(255,255,255,0.07);
+      display:flex;align-items:center;justify-content:space-around;
+      z-index:1000;padding:0 8px;
+      backdrop-filter:blur(20px);
+    }
+    .nav-btn{
+      display:flex;flex-direction:column;align-items:center;gap:3px;
+      padding:8px 16px;border-radius:14px;cursor:pointer;
+      transition:all 0.2s;flex:1;border:none;background:transparent;color:rgba(255,255,255,0.4);
+    }
+    .nav-btn.active{color:#3B82F6;background:rgba(59,130,246,0.1)}
+    .nav-btn .nav-icon{font-size:22px;line-height:1}
+    .nav-btn .nav-label{font-size:10px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase}
+
+    /* ── Panels (Wallet, Profile) ────────────────────────── */
+    .panel{
+      position:fixed;inset:0;bottom:72px;
+      background:#0a0a14;
+      transform:translateX(100%);transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);
+      z-index:900;overflow-y:auto;
+    }
+    .panel.active{transform:translateX(0)}
+    .panel-header{
+      padding:16px 20px 12px;
+      border-bottom:1px solid rgba(255,255,255,0.07);
+      display:flex;align-items:center;justify-content:space-between;
+      position:sticky;top:0;background:#0a0a14;z-index:10;
+    }
+    .panel-title{font-size:20px;font-weight:700}
+    .panel-close{background:rgba(255,255,255,0.07);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+    /* ── Top HUD ─────────────────────────────────────────── */
+    #top-hud{
+      position:fixed;top:0;left:0;right:0;
+      padding:env(safe-area-inset-top,12px) 16px 12px;
+      display:flex;justify-content:space-between;align-items:center;
+      background:linear-gradient(to bottom,rgba(10,10,20,0.9) 70%,transparent);
+      z-index:999;pointer-events:none;
+    }
+    #top-hud>*{pointer-events:all}
+    .hud-pill{
+      background:rgba(10,10,20,0.8);border:1px solid rgba(255,255,255,0.1);
+      backdrop-filter:blur(12px);color:#fff;
+      padding:6px 12px;border-radius:20px;font-size:13px;font-weight:600;
+      display:flex;align-items:center;gap:6px;
+    }
+    .hud-pill .dot{width:6px;height:6px;border-radius:50%;background:#10B981}
+    #xp-bar-wrap{
+      position:fixed;top:56px;left:16px;right:16px;
+      background:rgba(10,10,20,0.7);border:1px solid rgba(255,255,255,0.07);
+      border-radius:8px;height:6px;overflow:hidden;z-index:998;
+    }
+    #xp-bar{height:100%;background:linear-gradient(90deg,#3B82F6,#8B5CF6);width:0%;transition:width 0.8s ease;border-radius:8px}
+
+    /* ── AR Overlay ──────────────────────────────────────── */
+    #ar-overlay{
+      position:fixed;inset:0;background:#000;z-index:2000;display:none;
+      flex-direction:column;align-items:center;justify-content:center;
+      overflow:hidden;
+    }
+    #ar-overlay.show{display:flex}
+    #ar-iframe{width:100%;height:100%;border:none;display:block}
+    #ar-back{
+      position:absolute;top:16px;right:16px;
+      background:rgba(0,0,0,0.7);border:1px solid rgba(255,255,255,0.2);
+      color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;z-index:10
+    }
+
+    /* ── Anchor Marker ───────────────────────────────────── */
+    .anchor-marker{
+      width:44px;height:44px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      font-size:20px;border:2px solid rgba(255,255,255,0.3);
+      box-shadow:0 0 0 4px rgba(59,130,246,0.2);
+      animation:pulse 2s ease-in-out infinite;
+      cursor:pointer;
+    }
+    @keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(59,130,246,0.2)}50%{box-shadow:0 0 0 8px rgba(59,130,246,0.05)}}
+    .marker-common    {background:rgba(107,114,128,0.9)}
+    .marker-uncommon  {background:rgba(16,185,129,0.9)}
+    .marker-rare      {background:rgba(59,130,246,0.9)}
+    .marker-epic      {background:rgba(139,92,246,0.9)}
+    .marker-legendary {background:linear-gradient(135deg,#F59E0B,#EF4444)}
+
+    /* ── Anchor Sheet ─────────────────────────────────────── */
+    #anchor-sheet{
+      position:fixed;bottom:-100%;left:0;right:0;
+      background:rgba(12,12,24,0.98);border-top:1px solid rgba(255,255,255,0.1);
+      border-radius:20px 20px 0 0;padding:20px;
+      transition:bottom 0.35s cubic-bezier(0.4,0,0.2,1);z-index:1200;
+      backdrop-filter:blur(20px);
+    }
+    #anchor-sheet.open{bottom:72px}
+    .sheet-handle{width:40px;height:4px;background:rgba(255,255,255,0.15);border-radius:2px;margin:0 auto 20px}
+    .rarity-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;margin-bottom:10px}
+    .sheet-title{font-size:22px;font-weight:800;margin-bottom:6px}
+    .sheet-desc{font-size:14px;color:rgba(255,255,255,0.55);line-height:1.5;margin-bottom:16px}
+    .sheet-meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+    .sheet-pill{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);padding:5px 12px;border-radius:14px;font-size:12px;color:rgba(255,255,255,0.75)}
+    .claim-btn{
+      width:100%;padding:16px;border:none;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;
+      background:linear-gradient(135deg,#3B82F6,#8B5CF6);color:#fff;
+      transition:opacity 0.2s,transform 0.1s;
+    }
+    .claim-btn:active{transform:scale(0.98);opacity:0.85}
+    .claim-btn:disabled{opacity:0.35;cursor:not-allowed}
+    .sheet-hint{text-align:center;font-size:12px;color:rgba(255,255,255,0.3);margin-top:10px}
+
+    /* ── Wallet ──────────────────────────────────────────── */
+    .wallet-tabs{display:flex;gap:4px;padding:12px 20px;overflow-x:auto;scrollbar-width:none}
+    .wallet-tabs::-webkit-scrollbar{display:none}
+    .w-tab{
+      padding:7px 16px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);
+      background:transparent;color:rgba(255,255,255,0.5);font-size:13px;font-weight:600;
+      cursor:pointer;white-space:nowrap;transition:all 0.2s;
+    }
+    .w-tab.active{background:rgba(59,130,246,0.15);border-color:#3B82F6;color:#3B82F6}
+    .wallet-section{display:none;padding:0 20px 20px}
+    .wallet-section.active{display:block}
+
+    /* Stamp Card */
+    .stamp-card{
+      background:linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));
+      border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:18px;margin-bottom:14px;
+    }
+    .stamp-card-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .biz-logo{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:20px}
+    .biz-name{font-size:16px;font-weight:700}
+    .biz-desc{font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px}
+    .stamp-dots{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+    .stamp-dot{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.04);transition:all 0.3s}
+    .stamp-dot.filled{background:linear-gradient(135deg,#F59E0B,#EF4444);border-color:transparent;box-shadow:0 0 8px rgba(245,158,11,0.4)}
+    .progress-bar-bg{height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden}
+    .progress-bar-fill{height:100%;background:linear-gradient(90deg,#F59E0B,#EF4444);border-radius:2px;transition:width 0.8s ease}
+
+    /* Coupon Card */
+    .coupon-card{
+      background:linear-gradient(135deg,rgba(16,185,129,0.1),rgba(59,130,246,0.05));
+      border:1px solid rgba(16,185,129,0.2);border-radius:20px;padding:18px;margin-bottom:14px;
+      position:relative;overflow:hidden;
+    }
+    .coupon-dashes{position:absolute;top:50%;left:0;right:0;height:1px;border-top:2px dashed rgba(255,255,255,0.07)}
+    .coupon-code{
+      font-size:22px;font-weight:800;letter-spacing:0.1em;color:#10B981;
+      background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.2);
+      padding:6px 16px;border-radius:10px;display:inline-block;margin-top:8px;
+    }
+    .coupon-title{font-size:16px;font-weight:700;margin-bottom:4px}
+    .coupon-meta{font-size:12px;color:rgba(255,255,255,0.4);margin-top:8px}
+    .coupon-expire{font-size:11px;color:#EF4444;margin-top:4px}
+
+    /* Cashback */
+    .cashback-card{
+      background:linear-gradient(135deg,rgba(245,158,11,0.1),rgba(239,68,68,0.05));
+      border:1px solid rgba(245,158,11,0.2);border-radius:20px;padding:18px;margin-bottom:14px;
+    }
+    .cashback-amount{font-size:32px;font-weight:800;color:#F59E0B;margin:8px 0 4px}
+    .cashback-label{font-size:12px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.08em}
+
+    /* Membership */
+    .membership-card{
+      background:linear-gradient(135deg,rgba(139,92,246,0.15),rgba(59,130,246,0.05));
+      border:1px solid rgba(139,92,246,0.3);border-radius:20px;padding:18px;margin-bottom:14px;
+      position:relative;overflow:hidden;
+    }
+    .membership-tier{font-size:11px;font-weight:700;text-transform:uppercase;color:#8B5CF6;letter-spacing:0.1em;margin-bottom:6px}
+    .membership-name{font-size:18px;font-weight:800;margin-bottom:4px}
+    .membership-perks{font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:12px}
+    .membership-expires{font-size:11px;color:rgba(255,255,255,0.3)}
+    .membership-active-badge{
+      position:absolute;top:16px;right:16px;
+      background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.4);
+      color:#10B981;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;
+    }
+
+    /* ── Profile ─────────────────────────────────────────── */
+    .profile-hero{padding:24px 20px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.07)}
+    .avatar-wrap{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#8B5CF6);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:36px}
+    .profile-name{font-size:22px;font-weight:800;margin-bottom:4px}
+    .profile-faction{font-size:13px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.06em}
+    .level-badge{
+      display:inline-flex;align-items:center;gap:6px;
+      background:linear-gradient(135deg,rgba(59,130,246,0.2),rgba(139,92,246,0.2));
+      border:1px solid rgba(59,130,246,0.3);
+      padding:5px 16px;border-radius:20px;font-size:14px;font-weight:700;margin-top:10px
+    }
+    .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(255,255,255,0.05);border-top:1px solid rgba(255,255,255,0.05);border-bottom:1px solid rgba(255,255,255,0.05)}
+    .stat-cell{background:#0a0a14;padding:16px 12px;text-align:center}
+    .stat-val{font-size:22px;font-weight:800;color:#3B82F6}
+    .stat-key{font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.05em;margin-top:2px}
+
+    .section-title{padding:20px 20px 10px;font-size:13px;font-weight:700;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em}
+    .badge-row{display:flex;gap:10px;padding:0 20px 20px;overflow-x:auto;scrollbar-width:none}
+    .badge-row::-webkit-scrollbar{display:none}
+    .badge-item{
+      flex-shrink:0;width:72px;text-align:center;
+      background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);
+      border-radius:16px;padding:12px 8px 10px;
+    }
+    .badge-emoji{font-size:28px;display:block;margin-bottom:6px}
+    .badge-name{font-size:10px;color:rgba(255,255,255,0.45);line-height:1.2}
+
+    .settings-row{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:14px 20px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer
+    }
+    .settings-row:active{background:rgba(255,255,255,0.03)}
+    .settings-label{font-size:15px;font-weight:500}
+    .settings-sub{font-size:12px;color:rgba(255,255,255,0.35);margin-top:2px}
+    .settings-chevron{color:rgba(255,255,255,0.25);font-size:18px}
+
+    /* ── Toast ───────────────────────────────────────────── */
+    #toast{
+      position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(10px);
+      background:rgba(16,185,129,0.95);color:#fff;padding:10px 20px;
+      border-radius:24px;font-size:14px;font-weight:600;
+      opacity:0;transition:all 0.3s;z-index:9999;pointer-events:none;white-space:nowrap;
+    }
+    #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+    /* ── Loading ─────────────────────────────────────────── */
+    #splash{
+      position:fixed;inset:0;background:#0a0a14;z-index:9999;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+    }
+    .splash-logo{font-size:48px;font-weight:900;background:linear-gradient(135deg,#3B82F6,#8B5CF6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .splash-sub{font-size:14px;color:rgba(255,255,255,0.4)}
+    .splash-spinner{width:32px;height:32px;border:2px solid rgba(255,255,255,0.1);border-top-color:#3B82F6;border-radius:50%;animation:spin 0.8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+
+<!-- Splash -->
+<div id="splash">
+  <div class="splash-logo">qr<span style="color:#8B5CF6">hunt</span></div>
+  <div class="splash-sub">Loading Lavapiés…</div>
+  <div class="splash-spinner"></div>
+</div>
+
+<!-- Top HUD -->
+<div id="top-hud">
+  <div class="hud-pill"><div class="dot" id="gps-dot"></div><span id="hud-gps">Locating…</span></div>
+  <div class="hud-pill">⚡ <span id="hud-xp">0</span> XP</div>
+</div>
+<div id="xp-bar-wrap"><div id="xp-bar"></div></div>
+
+<!-- Map -->
+<div id="map"></div>
+
+<!-- AR Overlay -->
+<div id="ar-overlay">
+  <button id="ar-back" onclick="closeAR()">✕ Exit AR</button>
+  <iframe id="ar-iframe" src="" allow="camera; geolocation; gyroscope; accelerometer"></iframe>
+</div>
+
+<!-- Anchor Sheet -->
+<div id="anchor-sheet">
+  <div class="sheet-handle"></div>
+  <div class="rarity-tag" id="sheet-rarity">COMMON</div>
+  <div class="sheet-title" id="sheet-title">Anchor</div>
+  <div class="sheet-desc"  id="sheet-desc">Description</div>
+  <div class="sheet-meta">
+    <div class="sheet-pill" id="sheet-xp">🏆 10 XP</div>
+    <div class="sheet-pill" id="sheet-radius">📍 20m</div>
+    <div class="sheet-pill" id="sheet-type">Reward</div>
+  </div>
+  <button class="claim-btn" id="claim-btn" onclick="claimSelected()">Claim Reward</button>
+  <p class="sheet-hint" id="claim-hint">Walk within range to claim</p>
+</div>
+
+<!-- Wallet Panel -->
+<div id="wallet-panel" class="panel">
+  <div class="panel-header">
+    <span class="panel-title">💳 Wallet</span>
+    <button class="panel-close" onclick="closePanel('wallet-panel')">✕</button>
+  </div>
+  <div class="wallet-tabs">
+    <button class="w-tab active" onclick="switchWalletTab('stamps',this)">🏅 Stamps</button>
+    <button class="w-tab" onclick="switchWalletTab('coupons',this)">🎟 Coupons</button>
+    <button class="w-tab" onclick="switchWalletTab('cashback',this)">💰 Cashback</button>
+    <button class="w-tab" onclick="switchWalletTab('memberships',this)">✨ Members</button>
+  </div>
+  <!-- Stamps -->
+  <div id="wallet-stamps" class="wallet-section active">
+    <div class="stamp-card">
+      <div class="stamp-card-header">
+        <div class="biz-logo">🍺</div>
+        <div><div class="biz-name">Bar Alegría</div><div class="biz-desc">5 beers → 1 free</div></div>
+      </div>
+      <div class="stamp-dots" id="stamps-1"></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:60%"></div></div>
+    </div>
+    <div class="stamp-card">
+      <div class="stamp-card-header">
+        <div class="biz-logo">☕</div>
+        <div><div class="biz-name">Café del Sol</div><div class="biz-desc">10 coffees → brunch</div></div>
+      </div>
+      <div class="stamp-dots" id="stamps-2"></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:30%"></div></div>
+    </div>
+  </div>
+  <!-- Coupons -->
+  <div id="wallet-coupons" class="wallet-section">
+    <div class="coupon-card">
+      <div class="coupon-title">🍻 First Beer Free</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.5)">Bar Alegría · Lavapiés</div>
+      <div class="coupon-code">X8K2M1</div>
+      <div class="coupon-meta">Show code to staff at the bar</div>
+      <div class="coupon-expire">Expires in 3 days</div>
+    </div>
+    <div class="coupon-card">
+      <div class="coupon-title">🥐 Free Croissant</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.5)">Café del Sol · Lavapiés</div>
+      <div class="coupon-code">P3T7NQ</div>
+      <div class="coupon-meta">Valid with any coffee purchase</div>
+      <div class="coupon-expire">Expires in 12 days</div>
+    </div>
+  </div>
+  <!-- Cashback -->
+  <div id="wallet-cashback" class="wallet-section">
+    <div class="cashback-card">
+      <div class="cashback-label">Available Balance</div>
+      <div class="cashback-amount">€4.80</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.4)">Bar Alegría · 10% cashback</div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.25);margin-top:8px">Expires in 90 days</div>
+    </div>
+  </div>
+  <!-- Memberships -->
+  <div id="wallet-memberships" class="wallet-section">
+    <div class="membership-card">
+      <div class="membership-active-badge">ACTIVE</div>
+      <div class="membership-tier">Cultural Partner</div>
+      <div class="membership-name">Cultural Pass Lavapiés</div>
+      <div class="membership-perks">Unlimited discounts · Events · Tapas network</div>
+      <div class="membership-expires">Renews Jun 29, 2026 · €49/mo</div>
+    </div>
+  </div>
+</div>
+
+<!-- Profile Panel -->
+<div id="profile-panel" class="panel">
+  <div class="panel-header">
+    <span class="panel-title">🧭 Profile</span>
+    <button class="panel-close" onclick="closePanel('profile-panel')">✕</button>
+  </div>
+  <div class="profile-hero">
+    <div class="avatar-wrap">🧭</div>
+    <div class="profile-name" id="prof-name">Explorer</div>
+    <div class="profile-faction" id="prof-faction">No Faction</div>
+    <div class="level-badge">⚡ Level <span id="prof-level">1</span> · <span id="prof-xp-disp">0</span> XP</div>
+    <div style="margin-top:12px;height:6px;background:rgba(255,255,255,0.07);border-radius:3px;overflow:hidden">
+      <div id="prof-xp-bar" style="height:100%;background:linear-gradient(90deg,#3B82F6,#8B5CF6);width:0%;transition:width 0.8s ease;border-radius:3px"></div>
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,0.25);margin-top:6px">Next level: <span id="prof-next">200</span> XP</div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-cell"><div class="stat-val" id="stat-anchors">0</div><div class="stat-key">Anchors</div></div>
+    <div class="stat-cell"><div class="stat-val" id="stat-routes">0</div><div class="stat-key">Routes</div></div>
+    <div class="stat-cell"><div class="stat-val" id="stat-streak">0</div><div class="stat-key">Streak</div></div>
+  </div>
+  <div class="section-title">Badges</div>
+  <div class="badge-row">
+    <div class="badge-item"><span class="badge-emoji">🗺</span><div class="badge-name">First Steps</div></div>
+    <div class="badge-item"><span class="badge-emoji">🎨</span><div class="badge-name">Graffiti Master</div></div>
+    <div class="badge-item"><span class="badge-emoji">📜</span><div class="badge-name">Lore Seeker</div></div>
+    <div class="badge-item" style="opacity:0.3"><span class="badge-emoji">🔒</span><div class="badge-name">???</div></div>
+    <div class="badge-item" style="opacity:0.3"><span class="badge-emoji">🔒</span><div class="badge-name">???</div></div>
+  </div>
+  <div class="section-title">Settings</div>
+  <div class="settings-row"><div><div class="settings-label">Faction</div><div class="settings-sub" id="sett-faction">Choose your path</div></div><span class="settings-chevron">›</span></div>
+  <div class="settings-row" onclick="handleLogout()"><div><div class="settings-label">Log out</div></div><span class="settings-chevron">›</span></div>
+</div>
+
+<!-- Bottom Nav -->
+<div id="bottom-nav">
+  <button class="nav-btn active" id="btn-explore" onclick="switchTab('explore')">
+    <span class="nav-icon">🗺</span><span class="nav-label">Explore</span>
+  </button>
+  <button class="nav-btn" id="btn-ar" onclick="switchTab('ar')">
+    <span class="nav-icon">🔮</span><span class="nav-label">AR</span>
+  </button>
+  <button class="nav-btn" id="btn-wallet" onclick="switchTab('wallet')">
+    <span class="nav-icon">💳</span><span class="nav-label">Wallet</span>
+  </button>
+  <button class="nav-btn" id="btn-profile" onclick="switchTab('profile')">
+    <span class="nav-icon">🧭</span><span class="nav-label">Profile</span>
+  </button>
+</div>
+
+<div id="toast">✓ Reward claimed!</div>
+
+<script>
+/* ── Config ──────────────────────────────────────── */
+const API = window.API_BASE || 'https://api.qrevents.app/api/v1';
+const AR_URL = window.AR_URL || '/ar/';
+const NEARBY_R = 200;
+const XP_THRESHOLDS = [0,200,500,1000,2000,3500,5500,8000,11500,16000,22000];
+
+/* ── State ───────────────────────────────────────── */
+let map, userMarker, watchId;
+let userLat=null, userLng=null;
+let selectedAnchor = null;
+let anchorMarkers = {};
+let profile = { xp:0, level:1, anchors_discovered:0, routes_completed:0, current_streak_days:0 };
+let token = localStorage.getItem('qr_token')||'';
+
+/* ── Helpers ─────────────────────────────────────── */
+function apiHeaders(){ return {'Content-Type':'application/json','Authorization':'Bearer '+token}; }
+function toast(msg,color='#10B981'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.background=color+'f2';
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000);
+}
+function haversine(la1,lo1,la2,lo2){
+  const R=6371000,r=d=>d*Math.PI/180;
+  const a=Math.sin(r(la2-la1)/2)**2+Math.cos(r(la1))*Math.cos(r(la2))*Math.sin(r(lo2-lo1)/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function xpToLevel(xp){ for(let i=XP_THRESHOLDS.length-1;i>=0;i--){ if(xp>=XP_THRESHOLDS[i])return i+1; } return 1; }
+function levelProgress(xp){
+  const lvl=xpToLevel(xp)-1;
+  const lo=XP_THRESHOLDS[lvl]||0, hi=XP_THRESHOLDS[lvl+1]||XP_THRESHOLDS[lvl]+1000;
+  return {pct:((xp-lo)/(hi-lo))*100, next:hi};
+}
+
+/* ── Map Init ────────────────────────────────────── */
+function initMap(){
+  map = L.map('map',{zoomControl:false,attributionControl:false}).setView([40.4080,-3.7005],17);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'©OpenStreetMap ©CartoDB', maxZoom:19, subdomains:'abcd'
+  }).addTo(map);
+  L.control.zoom({position:'topright'}).addTo(map);
+}
+
+/* ── GPS ─────────────────────────────────────────── */
+function startGPS(){
+  if(!navigator.geolocation){ setGPS('❌ GPS N/A'); return; }
+  watchId=navigator.geolocation.watchPosition(pos=>{
+    userLat=pos.coords.latitude; userLng=pos.coords.longitude;
+    setGPS('🛰 ±'+Math.round(pos.coords.accuracy)+'m');
+    document.getElementById('gps-dot').style.background='#10B981';
+    if(userMarker){ userMarker.setLatLng([userLat,userLng]); }
+    else{
+      const icon=L.divIcon({html:'<div style="width:16px;height:16px;background:#3B82F6;border-radius:50%;border:3px solid #fff;box-shadow:0 0 12px #3B82F680"></div>',className:'',iconSize:[16,16],iconAnchor:[8,8]});
+      userMarker=L.marker([userLat,userLng],{icon,zIndexOffset:1000}).addTo(map);
+      map.setView([userLat,userLng],17);
+    }
+    updateClaimBtn();
+  }, e=>setGPS('⚠ GPS'), {enableHighAccuracy:true,maximumAge:5000,timeout:10000});
+}
+function setGPS(t){ document.getElementById('hud-gps').textContent=t; }
+
+/* ── Fetch Anchors ───────────────────────────────── */
+async function fetchAnchors(){
+  if(!userLat) return;
+  try{
+    const r=await fetch(`${API}/anchors/nearby/?lat=${userLat}&lng=${userLng}&radius=${NEARBY_R}`,{headers:apiHeaders()});
+    if(!r.ok) return;
+    const d=await r.json();
+    renderAnchorMarkers(d.results||[]);
+  }catch(e){ console.warn('fetchAnchors:',e); }
+}
+
+/* ── Anchor Markers ──────────────────────────────── */
+function emojiForType(type){
+  return {reward:'💎',lore:'📜',route_checkpoint:'🗺',faction_node:'⚡',collectible:'✨',loyalty_stamp:'🏅',coupon_dispenser:'🎟',event_trigger:'🎉'}[type]||'📍';
+}
+function renderAnchorMarkers(anchors){
+  anchors.forEach(a=>{
+    if(anchorMarkers[a.id]) return;
+    const html=`<div class="anchor-marker marker-${a.rarity||'common'}">${emojiForType(a.anchor_type)}</div>`;
+    const icon=L.divIcon({html,className:'',iconSize:[44,44],iconAnchor:[22,22]});
+    const m=L.marker([a.latitude,a.longitude],{icon}).addTo(map);
+    m.on('click',()=>openSheet(a));
+    anchorMarkers[a.id]=m;
+  });
+}
+
+/* ── Anchor Sheet ────────────────────────────────── */
+const RARITY_COLORS={common:'#6B7280',uncommon:'#10B981',rare:'#3B82F6',epic:'#8B5CF6',legendary:'#F59E0B'};
+function openSheet(a){
+  selectedAnchor=a;
+  const r=document.getElementById('sheet-rarity');
+  r.textContent=(a.rarity||'common').toUpperCase();
+  r.style.background=(RARITY_COLORS[a.rarity]||'#6B7280')+'33';
+  r.style.color=RARITY_COLORS[a.rarity]||'#6B7280';
+  r.style.border='1px solid '+(RARITY_COLORS[a.rarity]||'#6B7280')+'66';
+  document.getElementById('sheet-title').textContent=a.title;
+  document.getElementById('sheet-desc').textContent=a.description||'Discover this hidden gem in Lavapiés.';
+  document.getElementById('sheet-xp').textContent=`🏆 ${a.xp_reward} XP`;
+  document.getElementById('sheet-radius').textContent=`📍 ${a.radius}m radius`;
+  document.getElementById('sheet-type').textContent=(a.anchor_type||'reward').replace(/_/g,' ').replace(/\b\w/g,l=>l.toUpperCase());
+  updateClaimBtn();
+  document.getElementById('anchor-sheet').classList.add('open');
+}
+function closeSheet(){ document.getElementById('anchor-sheet').classList.remove('open'); selectedAnchor=null; }
+document.getElementById('anchor-sheet').addEventListener('click',e=>{ if(e.target===e.currentTarget)closeSheet(); });
+
+function updateClaimBtn(){
+  const btn=document.getElementById('claim-btn'), hint=document.getElementById('claim-hint');
+  if(!selectedAnchor){ return; }
+  if(!userLat){ btn.disabled=true; btn.textContent='GPS Required'; return; }
+  const dist=haversine(userLat,userLng,selectedAnchor.latitude,selectedAnchor.longitude);
+  if(dist<=selectedAnchor.radius+10){
+    btn.disabled=false; btn.textContent='✓ Claim Reward';
+    hint.textContent=`${Math.round(dist)}m away · in range`;
+  } else {
+    btn.disabled=true; btn.textContent=`Move Closer — ${Math.round(dist)}m away`;
+    hint.textContent='Walk within range to unlock';
+  }
+}
+
+async function claimSelected(){
+  if(!selectedAnchor||!token) return;
+  const btn=document.getElementById('claim-btn');
+  btn.disabled=true; btn.textContent='Claiming…';
+  try{
+    const res=await fetch(`${API}/anchors/${selectedAnchor.id}/claim/`,{
+      method:'POST',headers:apiHeaders(),
+      body:JSON.stringify({latitude:userLat,longitude:userLng})
+    });
+    const d=await res.json();
+    if(res.ok){
+      profile.xp+=d.xp_awarded;
+      updateXPDisplay();
+      toast(`+${d.xp_awarded} XP — ${selectedAnchor.title}!`);
+      if(anchorMarkers[selectedAnchor.id]){ map.removeLayer(anchorMarkers[selectedAnchor.id]); delete anchorMarkers[selectedAnchor.id]; }
+      closeSheet();
+    } else { btn.disabled=false; btn.textContent=d.error?.message||'Failed — retry'; }
+  }catch(e){ btn.disabled=false; btn.textContent='Network error — retry'; }
+}
+
+/* ── XP Display ──────────────────────────────────── */
+function updateXPDisplay(){
+  const {pct,next}=levelProgress(profile.xp);
+  const lvl=xpToLevel(profile.xp);
+  document.getElementById('hud-xp').textContent=profile.xp.toLocaleString();
+  document.getElementById('xp-bar').style.width=pct+'%';
+  document.getElementById('prof-xp-disp').textContent=profile.xp.toLocaleString();
+  document.getElementById('prof-level').textContent=lvl;
+  document.getElementById('prof-xp-bar').style.width=pct+'%';
+  document.getElementById('prof-next').textContent=next.toLocaleString();
+}
+
+/* ── Tabs ────────────────────────────────────────── */
+function switchTab(tab){
+  ['explore','ar','wallet','profile'].forEach(t=>{
+    document.getElementById('btn-'+t).classList.toggle('active',t===tab);
+  });
+  closeSheet();
+  if(tab==='ar'){ openAR(); return; }
+  if(tab==='wallet'){ openPanel('wallet-panel'); }
+  else if(tab==='profile'){ openPanel('profile-panel'); }
+  else { closePanel('wallet-panel'); closePanel('profile-panel'); }
+}
+
+function openPanel(id){ document.getElementById(id).classList.add('active'); }
+function closePanel(id){ document.getElementById(id).classList.remove('active'); document.getElementById('btn-explore').classList.add('active'); }
+
+/* ── AR ──────────────────────────────────────────── */
+function openAR(){
+  const ov=document.getElementById('ar-overlay');
+  const ifr=document.getElementById('ar-iframe');
+  const url=new URL(AR_URL,window.location.origin);
+  if(token) url.searchParams.set('token',token);
+  ifr.src=url.toString();
+  ov.classList.add('show');
+}
+function closeAR(){
+  document.getElementById('ar-overlay').classList.remove('show');
+  document.getElementById('ar-iframe').src='';
+  document.getElementById('btn-explore').classList.add('active');
+  document.getElementById('btn-ar').classList.remove('active');
+}
+window.addEventListener('message',e=>{
+  try{ const d=JSON.parse(e.data); if(d.type==='close_ar')closeAR(); if(d.type==='anchor_claimed'&&d.xp){ profile.xp+=d.xp; updateXPDisplay(); toast(`+${d.xp} XP via AR!`); } }catch{}
+});
+
+/* ── Wallet Tabs ─────────────────────────────────── */
+function switchWalletTab(tab,btn){
+  document.querySelectorAll('.w-tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.wallet-section').forEach(s=>s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('wallet-'+tab).classList.add('active');
+}
+
+/* ── Stamp dots ──────────────────────────────────── */
+function renderStamps(id,total,filled){
+  const c=document.getElementById(id); if(!c)return;
+  c.innerHTML='';
+  for(let i=0;i<total;i++){
+    const d=document.createElement('div');
+    d.className='stamp-dot'+(i<filled?' filled':'');
+    c.appendChild(d);
+  }
+}
+
+/* ── Logout ──────────────────────────────────────── */
+function handleLogout(){ localStorage.removeItem('qr_token'); token=''; toast('Logged out','#EF4444'); }
+
+/* ── Fetch Profile ───────────────────────────────── */
+async function loadProfile(){
+  if(!token) return;
+  try{
+    const r=await fetch(`${API}/users/me/`,{headers:apiHeaders()});
+    if(!r.ok) return;
+    const d=await r.json();
+    profile={
+      xp:d.profile?.xp||0,
+      level:d.level||1,
+      anchors_discovered:d.profile?.anchors_discovered||0,
+      routes_completed:d.profile?.routes_completed||0,
+      current_streak_days:d.profile?.current_streak_days||0,
+    };
+    document.getElementById('prof-name').textContent=d.username||'Explorer';
+    document.getElementById('prof-faction').textContent=d.faction==='none'?'No Faction':d.faction;
+    document.getElementById('sett-faction').textContent=d.faction;
+    document.getElementById('stat-anchors').textContent=profile.anchors_discovered;
+    document.getElementById('stat-routes').textContent=profile.routes_completed;
+    document.getElementById('stat-streak').textContent=profile.current_streak_days+'d';
+    updateXPDisplay();
+  }catch(e){ console.warn('loadProfile:',e); }
+}
+
+/* ── Boot ────────────────────────────────────────── */
+window.addEventListener('load',async()=>{
+  initMap();
+  startGPS();
+  renderStamps('stamps-1',5,3);
+  renderStamps('stamps-2',10,3);
+
+  await loadProfile();
+  fetchAnchors();
+  setInterval(fetchAnchors,15000);
+
+  setTimeout(()=>{ document.getElementById('splash').style.opacity='0'; setTimeout(()=>document.getElementById('splash').remove(),400); },1200);
+});
+</script>
+</body>
+</html>
