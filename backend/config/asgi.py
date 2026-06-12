@@ -6,15 +6,19 @@ import os
 import django
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
+# Set default settings, but allow override from environment
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 django.setup()
 
-from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
-from channels.auth import AuthMiddlewareStack  # noqa: E402
-from channels.security.websocket import AllowedHostsOriginValidator  # noqa: E402
-from django.urls import path  # noqa: E402
-from consumers.location import LocationConsumer  # noqa: E402
-from consumers.events import EventsConsumer  # noqa: E402
+# Import channels components after django.setup()
+from channels.routing import ProtocolTypeRouter, URLRouter
+from channels.auth import AuthMiddlewareStack
+from channels.security.websocket import AllowedHostsOriginValidator
+from django.urls import path
+
+# Import consumers
+from consumers.location import LocationConsumer
+from consumers.events import EventsConsumer
 
 websocket_urlpatterns = [
     path("ws/location/", LocationConsumer.as_asgi()),
@@ -23,7 +27,10 @@ websocket_urlpatterns = [
 
 application = ProtocolTypeRouter(
     {
+        # Handle traditional HTTP requests
         "http": get_asgi_application(),
+
+        # Handle WebSocket connections
         "websocket": AllowedHostsOriginValidator(
             AuthMiddlewareStack(
                 URLRouter(websocket_urlpatterns)

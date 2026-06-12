@@ -32,15 +32,16 @@
   <link rel="stylesheet" href="/css/app.css">
 
   <script>
-    // Runtime config — override these in your deployment pipeline
-    window.__API_BASE__ = 'https://api.qrevents.app/api/v1';
-    window.__WS_BASE__  = 'wss://api.qrevents.app';
+    // Local dev override
+    window.__API_BASE__ = 'http://localhost:8001/api/v1';
+    window.__WS_BASE__  = 'ws://localhost:8001';
     window.__AR_URL__   = '/ar/';
 
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async function(OneSignal) {
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
       await OneSignal.init({
-        appId: '__ONESIGNAL_APP_ID__',
+        appId: isLocal ? '' : '__ONESIGNAL_APP_ID__',
         notifyButton: { enable: false },
         serviceWorkerParam: { scope: '/' },
         allowLocalhostAsSecureOrigin: true,

@@ -76,13 +76,19 @@ class StampCard(BaseModel):
 
 class StampEvent(BaseModel):
     """Audit log for each stamp issued."""
+
+    class Source(models.TextChoices):
+        ANCHOR = "anchor", "Anchor"
+        MANUAL = "manual", "Manual"
+        PURCHASE = "purchase", "Purchase"
+
     stamp_card = models.ForeignKey(StampCard, on_delete=models.CASCADE, related_name="events")
     stamps_added = models.PositiveSmallIntegerField(default=1)
     was_double = models.BooleanField(default=False)
     source = models.CharField(
         max_length=30,
-        choices=[("anchor", "Anchor"), ("manual", "Manual"), ("purchase", "Purchase")],
-        default="anchor",
+        choices=Source.choices,
+        default=Source.ANCHOR,
     )
     anchor = models.ForeignKey(
         "anchors.Anchor", null=True, blank=True, on_delete=models.SET_NULL
@@ -98,6 +104,13 @@ class Coupon(BaseModel):
     Single-use coupon issued to a user.
     Token is HMAC-safe random, validated server-side on redemption.
     """
+
+    class DiscountType(models.TextChoices):
+        FREE_ITEM = "free_item", "Free Item"
+        PERCENTAGE = "percentage", "Percentage Discount"
+        FIXED = "fixed", "Fixed Amount Off"
+        BOGO = "bogo", "2-for-1"
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="coupons")
     business = models.ForeignKey("businesses.Business", on_delete=models.CASCADE, related_name="coupons")
     anchor = models.ForeignKey(
@@ -109,13 +122,8 @@ class Coupon(BaseModel):
     description = models.TextField(blank=True)
     discount_type = models.CharField(
         max_length=15,
-        choices=[
-            ("free_item", "Free Item"),
-            ("percentage", "Percentage Discount"),
-            ("fixed", "Fixed Amount Off"),
-            ("bogo", "2-for-1"),
-        ],
-        default="free_item",
+        choices=DiscountType.choices,
+        default=DiscountType.FREE_ITEM,
     )
     discount_value = models.DecimalField(max_digits=8, decimal_places=2, default=0)
 
@@ -163,12 +171,16 @@ class CashbackWallet(BaseModel):
 
 class CashbackTransaction(BaseModel):
     """Audit log for cashback credits and debits."""
+
+    class TransactionType(models.TextChoices):
+        CREDIT = "credit", "Credit"
+        DEBIT = "debit", "Debit (Redemption)"
+
     wallet = models.ForeignKey(CashbackWallet, on_delete=models.CASCADE, related_name="transactions")
     amount = models.DecimalField(max_digits=8, decimal_places=2)
     transaction_type = models.CharField(
-        max_digits=15,
         max_length=15,
-        choices=[("credit", "Credit"), ("debit", "Debit (Redemption)")],
+        choices=TransactionType.choices,
     )
     description = models.CharField(max_length=200)
     reference = models.CharField(max_length=100, blank=True)
